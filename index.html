@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;900&family=DM+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0d0628;color:#fff;font:16px/1.5 'DM Sans',sans-serif}
+body{margin:0;overflow-x:hidden;background:#0d0628;color:#fff;font:16px/1.5 'DM Sans',sans-serif}
 #bg,#bg div,#aurora{position:fixed;inset:0;pointer-events:none}
 #bg{z-index:-2}
 #bg div{background:center/cover;opacity:0;transition:opacity 2s;animation:pan 24s ease-in-out infinite alternate}
@@ -55,6 +55,28 @@ button:hover:not(:disabled){transform:scale(1.04)}
 #wall div{display:flex;gap:10px;width:max-content;animation:roll 40s linear infinite}
 #wall img{width:105px;height:150px;object-fit:cover;border-radius:14px}
 @keyframes roll{to{transform:translateX(-50%)}}
+.anime-row{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+.anime-meta{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.anime-meta img{flex:0 0 64px;width:64px;height:88px}
+.anime-title{overflow-wrap:anywhere;line-height:1.35}
+.anime-hours{white-space:nowrap;color:#c8ff00;font-weight:700}
+.episode-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.episode-controls input{width:76px;min-height:44px;padding:8px;text-align:center}
+.episode-controls button{min-width:44px;min-height:44px;padding:8px}
+.episode-controls .quiet{font-size:.9rem}
+footer{text-align:center}
+@media(max-width:600px){
+  main{padding:24px 14px 44px}
+  .panel{padding:14px;border-radius:22px;box-shadow:6px 6px 0 #c8ff00}
+  #aurora{filter:blur(18px);animation-duration:24s;opacity:.5}
+  #bg div{animation:none;transition:opacity .5s}
+  #wall div{animation-duration:90s}
+  .row{gap:8px}
+  .anime-meta img{flex-basis:58px;width:58px;height:80px}
+  .episode-controls{gap:5px}
+  .episode-controls .quiet{padding:8px}
+}
+body.hidden #bg div,body.hidden #aurora,body.hidden #wall div{animation-play-state:paused}
 </style>
 </head>
 <body>
@@ -78,11 +100,11 @@ button:hover:not(:disabled){transform:scale(1.04)}
 <canvas id="c" width="1080" height="1920" aria-label="Your Wrapped card"></canvas>
 <nav><button id="dl">Download card</button><button id="all" class="quiet">Download all 3</button></nav>
 </section>
-<p><small>Anime data and images from AniList, with MyAnimeList (via Jikan) as backup.</small></p>
+<footer><small>Anime data and images from AniList, with MyAnimeList (via Jikan) as backup. · Noor_FromX</small></footer>
 </main>
 <script>
 const $=s=>document.querySelector(s);
-let S={name:'',list:[],char:null},card=0,timer,seq=0;
+let S={name:'',list:[],char:null},card=0,timer,seq=0,bgTimer;
 try{S=JSON.parse(localStorage.getItem('aw26'))||S}catch(e){}
 const save=()=>{try{localStorage.setItem('aw26',JSON.stringify(S))}catch(e){}};
 const via=u=>'https://wsrv.nl/?url='+encodeURIComponent(u);
@@ -109,7 +131,7 @@ $('#q').oninput=e=>{
       const ok=m.filter(a=>a.status!=='NOT_YET_RELEASED'&&!(a.startDate.year>2026));
       box.replaceChildren(...ok.map(a=>{
         const title=a.title.english||a.title.romaji;
-        return el('button',{className:'row quiet',onclick:()=>add(a,title)},el('img',{src:a.coverImage.extraLarge,alt:''}),el('span',{textContent:title}));
+        return el('button',{className:'row quiet',onclick:()=>add(a,title)},el('img',{src:a.coverImage.extraLarge,alt:'',loading:'lazy',decoding:'async'}),el('span',{textContent:title}));
       }));
       if(!ok.length)box.textContent='No match. Try the Japanese title.';
     }catch(err){if(id===seq)box.textContent=err===429?'Too many searches. Wait a minute and try again.':'Search can’t reach the anime database from here. In a chat preview it is blocked: open the site in your browser or host it.'}
@@ -123,28 +145,65 @@ function add(a,title){
   seq++;$('#q').value='';$('#hits').replaceChildren();render();
 }
 function render(){
-  $('#list').replaceChildren(...S.list.map(a=>el('div',{className:'row'},
-    el('img',{src:a.img,alt:''}),el('span',{textContent:a.title}),
-    el('input',{type:'number',min:1,max:a.max,value:a.eps,ariaLabel:'Episodes of '+a.title+' watched in 2026',title:'Episodes watched in 2026',onchange:e=>{a.eps=Math.max(1,Math.min(a.max,Math.round(+e.target.value)||1));render()}}),
-    el('small',{textContent:'eps'}),
-    el('button',{className:'quiet'+(a.fav?' on':''),textContent:'★',ariaLabel:'Set as favorite',onclick:()=>{S.list.forEach(x=>x.fav=x===a);render()}}),
-    el('button',{className:'quiet',textContent:'✕',ariaLabel:'Remove',onclick:()=>{S.list=S.list.filter(x=>x!==a);if(a.fav&&S.list[0])S.list[0].fav=true;if(a.chars.some(c=>c.name===S.char?.name))S.char=null;render()}}))));
-  const chars=ranked().flatMap(a=>a.chars.slice(0,6));
-  $('#ch').hidden=!chars.length;
-  $('#chars').replaceChildren(...chars.map(c=>el('button',{className:'quiet'+(S.char?.name===c.name?' on':''),onclick:()=>{S.char=c;render()}},el('img',{src:c.img,alt:''}),c.name)));
+  $('#list').replaceChildren(...ranked().map(a=>{
+    const row=el('div',{className:'row anime-row'});row.dataset.id=String(a.id);
+    const meta=el('div',{className:'anime-meta'},el('img',{src:a.img,alt:'',loading:'lazy',decoding:'async'}),el('span',{className:'anime-title',textContent:a.title}),el('small',{className:'anime-hours',textContent:formatHours(a)}));
+    const input=el('input',{type:'number',inputMode:'numeric',step:1,min:0,max:a.max,value:a.eps,ariaLabel:'Episodes of '+a.title+' watched in 2026',title:'Episodes watched in 2026'});
+    input.oninput=e=>{
+      if(e.target.value==='')return;
+      const value=Math.max(0,Math.min(a.max,Math.trunc(Number(e.target.value))||0));
+      a.eps=value;e.target.value=value;updateRanking();
+    };
+    const setEpisodes=value=>{a.eps=Math.max(0,Math.min(a.max,value));render()};
+    const controls=el('div',{className:'episode-controls'},
+      el('button',{className:'quiet',textContent:'−',ariaLabel:'Decrease episodes for '+a.title,onclick:()=>setEpisodes(a.eps-1)}),
+      input,
+      el('button',{className:'quiet',textContent:'+',ariaLabel:'Increase episodes for '+a.title,onclick:()=>setEpisodes(a.eps+1)}),
+      el('button',{className:'quiet',textContent:'12',ariaLabel:'Set 12 episodes for '+a.title,onclick:()=>setEpisodes(12)}),
+      el('button',{className:'quiet',textContent:'24',ariaLabel:'Set 24 episodes for '+a.title,onclick:()=>setEpisodes(24)}),
+      el('button',{className:'quiet',textContent:'All',ariaLabel:'Set all '+a.max+' episodes for '+a.title,onclick:()=>setEpisodes(a.max)}),
+      el('button',{className:'quiet'+(a.fav?' on':''),textContent:'★',ariaLabel:'Set as favorite',onclick:()=>{S.list.forEach(x=>x.fav=x===a);render()}}),
+      el('button',{className:'quiet',textContent:'✕',ariaLabel:'Remove',onclick:()=>{S.list=S.list.filter(x=>x!==a);if(a.fav&&S.list[0])S.list[0].fav=true;if(a.chars.some(c=>c.name===S.char?.name))S.char=null;render()}}));
+    row.append(meta,controls);
+    return row;
+  }));
+  renderCharacters();
   $('#make').disabled=!S.list.length;
   save();if(!S.list.length)$('#out').hidden=true;else if(!$('#out').hidden)draw();
 }
-const ranked=()=>[...S.list].sort((a,b)=>b.fav-a.fav||b.eps-a.eps);
+function renderCharacters(){
+  const chars=ranked().flatMap(a=>a.chars.slice(0,6));
+  $('#ch').hidden=!chars.length;
+  $('#chars').replaceChildren(...chars.map(c=>el('button',{className:'quiet'+(S.char?.name===c.name?' on':''),onclick:()=>{S.char=c;render()}},el('img',{src:c.img,alt:'',loading:'lazy',decoding:'async'}),c.name)));
+}
+const ranked=()=>[...S.list].sort((a,b)=>b.eps*b.min-a.eps*a.min||b.eps-a.eps);
+const hours=a=>a.eps*a.min/60;
+const formatHours=a=>`${(Math.round(hours(a)*10)/10).toFixed(1)}h`;
+function updateRanking(){
+  const rows=new Map([...$('#list').children].map(row=>[row.dataset.id,row]));
+  ranked().forEach(a=>{
+    const row=rows.get(String(a.id));
+    if(row){row.querySelector('.anime-hours').textContent=formatHours(a);$('#list').append(row)}
+  });
+  renderCharacters();
+  save();
+  if(!$('#out').hidden)draw();
+}
 function stats(){
   const g={};let eps=0,min=0;
   S.list.forEach(a=>{eps+=a.eps;min+=a.eps*a.min;a.genres.forEach(n=>g[n]=(g[n]||0)+a.eps)});
   return{eps,hours:Math.round(min/60),genres:Object.keys(g).sort((a,b)=>g[b]-g[a]).slice(0,5)};
 }
 const cache={};
-const load=src=>cache[src]||=new Promise(res=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=()=>{delete cache[src];res(null)};i.src=src});
+function image(src){
+  return new Promise(res=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src});
+}
+const load=src=>cache[src]||=(async()=>{
+  const corsSrc=src+(src.includes('?')?'&':'?')+'cors';
+  return await image(corsSrc)||await image(via(src));
+})();
 async function paint(cv,n){
-  const x=cv.getContext('2d'),s=stats(),top=ranked(),fav=top[0];
+  const x=cv.getContext('2d'),s=stats(),top=ranked(),lead=top[0],favorite=S.list.find(a=>a.fav)||lead;
   await Promise.all([document.fonts.load('900 80px Unbounded'),document.fonts.load('700 40px "DM Sans"')]);
   const imgs=await Promise.all(top.slice(0,5).map(a=>load(a.img)));
   const chr=S.char&&await load(S.char.img);
@@ -154,20 +213,29 @@ async function paint(cv,n){
   const box=(c,px,py,w,h)=>{x.fillStyle=c;x.fillRect(px,py,w,h)};
   const pic=(i,px,py,w,h)=>{if(!i)return box('#3b1d8f',px,py,w,h);
     const k=Math.max(w/i.width,h/i.height);x.drawImage(i,(i.width-w/k)/2,(i.height-h/k)/2,w/k,h/k,px,py,w,h)};
+  const ranking=(px,py,w,limit=5,size=28,gap=38,color='#fff')=>{
+    top.slice(0,limit).forEach((a,i)=>{
+      text(`${i+1}. ${a.title}`,px,py+i*gap,size,color,w-100);
+      x.fillStyle=color;x.font=`900 ${size}px Unbounded, sans-serif`;x.textAlign='right';x.fillText(formatHours(a),px+w,py+i*gap);x.textAlign='left';
+    });
+  };
   const who=S.name?S.name+'’s':'My';
   if(n===0){
     pic(imgs[0],0,0,1080,1920);
     const g=x.createLinearGradient(0,900,0,1920);g.addColorStop(0,'#12043a00');g.addColorStop(.5,'#12043af2');g.addColorStop(1,'#12043a');box(g,0,900,1080,1020);
     box('#c8ff00',60,70,700,90);text(who+' #1 of 2026',90,132,40,'#12043a',640);
-    text(fav.title,70,1520,100,'#fff',940);
-    text(`${fav.eps} episodes this year`,70,1620,42,'#c8ff00');
-    text(fav.genres.slice(0,3).join(', '),70,1710,36);
+    text(lead.title,70,1300,88,'#fff',940);
+    text(`${lead.eps} episodes this year · ${formatHours(lead)} watched`,70,1370,38,'#c8ff00');
+    text(lead.genres.slice(0,3).join(', '),70,1435,32);
+    text('My favorite',70,1520,34,'#c8ff00');text(favorite.title,70,1570,40,'#fff',940);
+    text('Top anime',70,1650,30,'#c8ff00');ranking(70,1700,940,5,28,34);
   }else if(n===1){
     box('#ff2bd6',0,0,1080,1920);
     x.save();x.translate(540,520);x.rotate(-.2);for(let i=0;i<7;i++)box(i%2?'#12043a':'#c8ff00',-800,-430+i*120,1600,60);x.restore();
-    box('#12043a',70,270,940,540);
+    box('#12043a',70,270,940,570);
     text(who+' 2026',70,150,56,'#12043a');
     text(String(s.hours),120,590,260,'#c8ff00',840);text(s.hours===1?'hour of anime':'hours of anime',120,720,56,'#fff',840);
+    text('Top anime',570,365,30,'#c8ff00',400);ranking(570,420,400,5,25,72,'#fff');
     text(`${s.eps} episodes`,70,940,70,'#12043a');
     const total=S.list.reduce((t,a)=>t+a.eps,0);
     s.genres.forEach((g,i)=>{const y=1040+i*155,share=S.list.filter(a=>a.genres.includes(g)).reduce((t,a)=>t+a.eps,0)/total;
@@ -181,11 +249,12 @@ async function paint(cv,n){
       box('#12043a',60,1070,960,80);text('Favorite: '+S.char.name,90,1123,36,'#fff',900)}
     const ink='#12043a';
     text('Top anime',70,1240,40,ink);text('Top genres',600,1240,40,ink);
-    top.slice(0,5).forEach((a,i)=>text(`${i+1} ${a.title}`,70,1315+i*68,34,ink,490));
+    ranking(70,1315,490,5,28,68,ink);
     s.genres.forEach((g,i)=>text(`${i+1} ${g}`,600,1315+i*68,34,ink,420));
     text('Hours watched',70,1700,38,ink);text(String(s.hours),70,1820,110,ink,500);
     text('Anime',600,1760,52,ink);text('Wrapped 2026',600,1825,42,ink,420);
   }
+  text('Noor_FromX',70,1885,30,n===2?'#12043a':'#fff',940);
 }
 const names=['Favorite','Stats','Final card'];
 let job=Promise.resolve();
@@ -205,11 +274,16 @@ $('#name').value=S.name;$('#name').oninput=e=>{S.name=e.target.value;save();if(!
 render();
 
 api(`{Page(perPage:12){media(type:ANIME,sort:TRENDING_DESC,isAdult:false){bannerImage coverImage{large}}}}`).then(m=>{
-  const posters=m.map(a=>a.coverImage.large);$('#wall div').append(...[...posters,...posters].map(src=>el('img',{src,alt:''})));
+  const posters=m.map(a=>a.coverImage.large);$('#wall div').append(...[...posters,...posters].map(src=>el('img',{src,alt:'',loading:'lazy',decoding:'async'})));
   const pics=m.map(a=>a.bannerImage).filter(Boolean),layers=document.querySelectorAll('#bg div');let i=0;
   if(!pics.length)return;
   const next=()=>{const l=layers[i%2];l.style.backgroundImage=`url("${pics[i%pics.length]}")`;l.classList.add('on');layers[(i+1)%2].classList.remove('on');i++};
-  next();setInterval(next,9000);
+  next();
+  const start=()=>{if(document.visibilityState==='visible'&&!bgTimer&&!matchMedia('(prefers-reduced-motion: reduce)').matches)bgTimer=setInterval(next,9000)};
+  const stop=()=>{clearInterval(bgTimer);bgTimer=null};
+  document.body.classList.toggle('hidden',document.hidden);
+  document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('hidden',document.hidden);if(document.hidden)stop();else start()});
+  start();
 }).catch(()=>{});
 </script>
 </body>
