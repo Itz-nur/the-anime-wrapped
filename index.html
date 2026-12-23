@@ -109,9 +109,9 @@ try{S=JSON.parse(localStorage.getItem('aw26'))||S}catch(e){}
 const save=()=>{try{localStorage.setItem('aw26',JSON.stringify(S))}catch(e){}};
 const via=u=>'https://wsrv.nl/?url='+encodeURIComponent(u);
 async function backup(q){
-  const r=await fetch('https://api.jikan.moe/v4/anime?sfw=true&limit=6&q='+encodeURIComponent(q));
+  const r=await fetch('https://api.jikan.moe/v4/anime?sfw=true&limit=10&q='+encodeURIComponent(q));
   if(!r.ok)throw r.status;
-  return (await r.json()).data.map(a=>({id:'m'+a.mal_id,title:{english:a.title_english,romaji:a.title},coverImage:{extraLarge:via(a.images.jpg.large_image_url)},genres:a.genres.map(g=>g.name),duration:parseInt(a.duration)||24,episodes:a.episodes,status:a.status==='Not yet aired'?'NOT_YET_RELEASED':'',startDate:{year:a.year},characters:{nodes:[]}}));
+  return (await r.json()).data.map(a=>({id:'m'+a.mal_id,title:{english:a.title_english,romaji:a.title,native:a.title_japanese},coverImage:{extraLarge:via(a.images.jpg.large_image_url)},genres:a.genres.map(g=>g.name),duration:parseInt(a.duration)||24,episodes:a.episodes,status:a.status==='Not yet aired'?'NOT_YET_RELEASED':'',startDate:{year:a.year},characters:{nodes:[]}}));
 }
 async function api(query,variables){
   const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})});
@@ -126,14 +126,39 @@ $('#q').oninput=e=>{
   timer=setTimeout(async()=>{
     box.textContent='Searching…';
     try{
-      const m=await api(`query($s:String){Page(perPage:6){media(search:$s,type:ANIME,isAdult:false,sort:SEARCH_MATCH){id title{english romaji} coverImage{extraLarge} genres duration episodes status startDate{year} nextAiringEpisode{episode} characters(sort:FAVOURITES_DESC,perPage:8){nodes{name{full} image{large}}}}}}`,{s}).catch(()=>backup(s));
+      const query=`query($s:String){Page(perPage:10){media(search:$s,type:ANIME,isAdult:false,sort:SEARCH_MATCH){id title{english romaji native} coverImage{extraLarge} genres duration episodes status startDate{year} nextAiringEpisode{episode} characters(sort:FAVOURITES_DESC,perPage:8){nodes{name{full} image{large}}}}}}`;
+      let found=false,lastError,resultAttempt=-1;
+      const terms=[s];
+      const words=s.match(/[\p{L}\p{N}]+/gu)||[];
+      const longest=words.reduce((a,b)=>b.length>a.length?b:a,'');
+      if(longest){
+        terms.push(longest);
+        if(longest.length>4)terms.push(longest.slice(0,-1));
+      }
+      const usable=items=>items.filter(a=>a.status!=='NOT_YET_RELEASED'&&!(a.startDate.year>2026));
+      let m=[];
+      for(let i=0;i<terms.length;i++){
+        let anilist=[];
+        try{anilist=await api(query,{s:terms[i]});found=true}catch(err){lastError=err}
+        if(id!==seq)return;
+        if(usable(anilist).length)m=usable(anilist);
+        else{
+          try{m=await backup(terms[i]);found=true}catch(err){lastError=err;m=[]}
+        }
+        if(id!==seq)return;
+        m=usable(m);
+        if(m.length){resultAttempt=i;break}
+      }
+      if(!m.length&&!found&&lastError)throw lastError;
       if(id!==seq)return;
-      const ok=m.filter(a=>a.status!=='NOT_YET_RELEASED'&&!(a.startDate.year>2026));
-      box.replaceChildren(...ok.map(a=>{
-        const title=a.title.english||a.title.romaji;
+      const titleFor=a=>a.title.english||a.title.romaji||a.title.native;
+      const rows=m.slice(0,10).map(a=>{
+        const title=titleFor(a);
         return el('button',{className:'row quiet',onclick:()=>add(a,title)},el('img',{src:a.coverImage.extraLarge,alt:'',loading:'lazy',decoding:'async'}),el('span',{textContent:title}));
-      }));
-      if(!ok.length)box.textContent='No match. Try the Japanese title.';
+      });
+      if(m.length){
+        box.replaceChildren(...(resultAttempt>0?[el('div',{textContent:'Did you mean:'}),...rows]:rows));
+      }else box.textContent='No match. Check the spelling or try fewer words.';
     }catch(err){if(id===seq)box.textContent=err===429?'Too many searches. Wait a minute and try again.':'Search can’t reach the anime database from here. In a chat preview it is blocked: open the site in your browser or host it.'}
   },500);
 };
