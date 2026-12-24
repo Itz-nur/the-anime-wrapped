@@ -1,0 +1,71 @@
+*{box-sizing:border-box}
+body{margin:0;overflow-x:hidden;background:#0d0628;color:#fff;font:16px/1.5 'DM Sans',sans-serif}
+#bg,#bg div,#aurora{position:fixed;inset:0;pointer-events:none}
+#bg{z-index:-2}
+#bg div{background:center/cover;opacity:0;transition:opacity 2s;animation:pan 24s ease-in-out infinite alternate}
+#bg div.on{opacity:.4}
+#aurora{z-index:-1;inset:-30%;filter:blur(70px);mix-blend-mode:screen;opacity:.55;animation:sway 14s ease-in-out infinite alternate;
+background:radial-gradient(40% 25% at 25% 30%,#1ed760,transparent),radial-gradient(35% 30% at 70% 45%,#ff3ea5,transparent),radial-gradient(45% 25% at 50% 75%,#4b5dff,transparent)}
+@keyframes pan{to{transform:scale(1.18) translateX(-3%)}}
+@keyframes sway{to{transform:rotate(12deg) translate(6%,-4%)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+main{max-width:620px;margin:auto;padding:32px 18px 60px}
+h1{font:900 clamp(2.6rem,13vw,5rem)/.95 Unbounded,sans-serif;margin:0 0 12px}
+h2{font:500 1.2rem Unbounded,sans-serif;margin:32px 0 10px}
+input,button{font:inherit;border-radius:10px;border:0;padding:12px 14px}
+input{background:#fff;color:#111;width:100%}
+button{background:#1ed760;color:#08150c;font-weight:700;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #ffe14d;outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center;background:#000a;border-radius:12px;padding:8px;margin-top:8px}
+.row img{width:46px;height:64px;object-fit:cover;border-radius:6px}
+.row span{flex:1;min-width:0}
+.row input{width:80px;padding:8px}
+.row button{padding:8px 11px}
+#hits .row{width:100%;color:#fff;font-weight:400;text-align:left}
+.quiet{background:#ffffff26;color:#fff}
+.quiet.on{background:#ffe14d;color:#111}
+#chars{display:flex;gap:10px;overflow-x:auto;padding:4px}
+#chars button{flex:0 0 100px;padding:6px;font-size:13px;line-height:1.2}
+#chars img{width:100%;height:110px;object-fit:cover;border-radius:6px}
+canvas{width:100%;max-width:360px;display:block;margin:14px auto;border-radius:16px}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+body{background:#12043a}
+#bg div.on{opacity:.65}
+#aurora{opacity:.8;filter:blur(45px);animation-duration:8s;
+background:conic-gradient(from 40deg,transparent,#00ffa3 12%,transparent 25%,#00c2ff 38%,transparent 50%,#ff2bd6 66%,transparent 80%,#c8ff00 90%,transparent)}
+main{max-width:660px}
+h1{font-size:clamp(3rem,16vw,6.5rem);text-shadow:6px 6px 0 #ff2bd6}
+.panel{background:#0b0220e6;border:3px solid #fff;border-radius:28px;padding:20px;box-shadow:10px 10px 0 #c8ff00;margin-top:20px}
+.panel h2:first-of-type{margin-top:20px}
+button{border-radius:99px;background:#c8ff00;transition:transform .15s}
+button:hover:not(:disabled){transform:scale(1.04)}
+.quiet{background:#ffffff26}
+#hits .row,#chars button{border-radius:14px}
+#make{width:100%;font:900 1.2rem Unbounded,sans-serif;padding:18px}
+#wall{overflow:hidden;margin:18px -18px;transform:rotate(-4deg);height:150px}
+#wall div{display:flex;gap:10px;width:max-content;animation:roll 40s linear infinite}
+#wall img{width:105px;height:150px;object-fit:cover;border-radius:14px}
+@keyframes roll{to{transform:translateX(-50%)}}
+.anime-row{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+.anime-meta{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.anime-meta img{flex:0 0 64px;width:64px;height:88px}
+.anime-title{overflow-wrap:anywhere;line-height:1.35}
+.anime-hours{white-space:nowrap;color:#c8ff00;font-weight:700}
+.episode-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.episode-controls input{width:76px;min-height:44px;padding:8px;text-align:center}
+.episode-controls button{min-width:44px;min-height:44px;padding:8px}
+.episode-controls .quiet{font-size:.9rem}
+footer{text-align:center}
+@media(max-width:600px){
+  main{padding:24px 14px 44px}
+  .panel{padding:14px;border-radius:22px;box-shadow:6px 6px 0 #c8ff00}
+  #aurora{filter:blur(18px);animation-duration:24s;opacity:.5}
+  #bg div{animation:none;transition:opacity .5s}
+  #wall div{animation-duration:90s}
+  .row{gap:8px}
+  .anime-meta img{flex-basis:58px;width:58px;height:80px}
+  .episode-controls{gap:5px}
+  .episode-controls .quiet{padding:8px}
+}
+body.hidden #bg div,body.hidden #aurora,body.hidden #wall div{animation-play-state:paused}
